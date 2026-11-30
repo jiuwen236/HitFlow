@@ -15,7 +15,7 @@ changed under `output` in the configuration.
 | `results/multiqc/multiqc_inputs.txt` | Files that were passed to MultiQC |
 | `results/env_check/report.tsv` | Environment check summary (`config/env_check.yaml`); per tool in `results/env_check/tools/{tool}.tsv` |
 
-The MultiQC version used (1.33) has no NanoPlot module, so long-read QC is in
+The MultiQC version used (1.35) has no NanoPlot module, so long-read QC is in
 the per-sample NanoPlot reports.
 
 ## Short reads: preprocessing and QC

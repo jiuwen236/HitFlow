@@ -5,8 +5,8 @@ channels:
   - defaults
 
 dependencies:
-  - snpeff=5.1
-  - snpsift=5.1
-  - bcftools
-  - htslib
+  - snpeff=5.2
+  - snpsift=5.1d
+  - bcftools=1.22
+  - htslib=1.22,<=1.22
   - tabix

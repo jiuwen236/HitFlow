@@ -4,6 +4,7 @@ import os
 
 # Per-rule conda environments
 ENV_BASIC = "../envs/basic.yaml"
+ENV_MANTA = "../envs/ngs_sv/ngs_sv.manta.yaml"
 ENV_DOCTOR_MANTA = "../envs/basic.yaml"
 ENV_SMOOVE = "../envs/ngs_sv/ngs_sv.smoove.yaml"
 ENV_COUNT_LUMPY = "../envs/ngs_sv/ngs_sv.count_lumpy.yaml"
@@ -138,7 +139,7 @@ rule manta_germline:
         config["tool_modules"]["manta_module"],
         config["tool_modules"].get("python_module", "pipeline/python/2.7.12")
     conda:
-        ENV_BASIC
+        ENV_MANTA
     container:
         config["containers"]["manta"]
     benchmark:
@@ -147,8 +148,10 @@ rule manta_germline:
         f"{LOGS_DIR}/ngs_sv/manta/{{sample}}.log"
     shell:
         """
-        # configManta.py in bin/manta/
-        source {params.import_manta}
+        # Conda/container/module provide configManta.py; otherwise install the official binary into bin/manta/
+        if ! command -v configManta.py >/dev/null 2>&1; then
+            source {params.import_manta}
+        fi
         
         JOB_TMP_DIR="{TMP_DIR}/manta_{wildcards.sample}_$$"
         mkdir -p ${{JOB_TMP_DIR}} {params.rundir} $(dirname {output.vcf})

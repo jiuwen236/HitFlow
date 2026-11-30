@@ -4,8 +4,13 @@ channels:
   - bioconda
   - defaults
 dependencies:
-  - smoove<1
-  - samtools>=1.14
-  - bcftools>=1.12
-  - htslib
-  - gsort 
+  - smoove=0.2.5
+  - samtools=1.9
+  - bcftools=1.9
+  - htslib=1.9
+  - gsort=0.0.6
+  - svtools=0.4.0
+  - svtyper=0.7.0
+  - mosdepth=0.2.6
+  - duphold=0.2.1
+  - lumpy-sv=0.2.13

@@ -1,0 +1,7 @@
+name: ngs_sv_manta
+channels:
+  - conda-forge
+  - bioconda
+  - defaults
+dependencies:
+  - manta=1.6.0  # provides the Python 2.7 runtime configManta.py needs

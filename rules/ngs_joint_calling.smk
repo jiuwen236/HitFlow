@@ -782,7 +782,7 @@ if config["phasing"]["enabled"]:
             mkdir -p $(dirname {output.bcf})
 
             # Resolve phase_common command: container uses SHAPEIT5_phase_common
-            if [ -n "$SINGULARITY_CONTAINER" ] || [ -n "$container" ]; then
+            if [ -n "${{SINGULARITY_CONTAINER:-}}" ] || [ -n "${{container:-}}" ]; then
                 PHASE_CMD="SHAPEIT5_phase_common"
             else
                 source {IMPORT_SHAPEIT5} 2>/dev/null || true

@@ -45,7 +45,7 @@ For individuals sequenced with both technologies, HitSV Hybrid calls SVs from th
 | HitSV | 2.0.4 | AnnotSV | 3.5.3 |
 | SHAPEIT5 | 5.1.1 | snpEff / SnpSift | 5.2 / 5.1d |
 | BCFtools | 1.22 | SAMtools | 1.20 |
-| VCFtools | 0.1.16 | MultiQC | 1.33 |
+| VCFtools | 0.1.16 | MultiQC | 1.35 |
 | svtools | 0.4.0 | SVTyper | 0.7.0 |
 
 ANNOVAR is not distributed with HitFlow; obtain it from the [ANNOVAR website](https://annovar.openbioinformatics.org/) under its own license.
@@ -56,7 +56,7 @@ ANNOVAR is not distributed with HitFlow; obtain it from the [ANNOVAR website](ht
 
 - Linux x86_64. HitFlow is tested on CentOS 7 with Slurm.
 - Snakemake 9 (tested with 9.13.7). Slurm runs also need `snakemake-executor-plugin-cluster-generic`.
-- Apptainer/SingularityCE (recommended) or Conda/Mamba. The container images pin the versions listed above. Conda environment files give version ranges, so Conda may install newer releases. DeepVariant and GLnexus are available only as containers, so runs that use them need container support.
+- Apptainer/SingularityCE (recommended) or Conda/Mamba. The container images and the Conda environment files pin the tool versions listed above; libraries inside a Conda environment may still differ from the image. DeepVariant and GLnexus are available only as containers, so runs that use them need container support.
 - Internet access on the machine that runs the main Snakemake process, which creates Conda environments and pulls images. Compute nodes do not need internet access if the reference data and the binaries below were downloaded beforehand.
 - Manta, SHAPEIT5 and HitSV are installed from their official release binaries into `bin/` by `scripts/download_files.py` (see [Reference data](#reference-data)).
 

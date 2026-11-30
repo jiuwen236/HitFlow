@@ -5,4 +5,4 @@ channels:
   - defaults
 dependencies:
   - python>=3.8
-  - pbsv>=2.9
+  - pbsv=2.11.0

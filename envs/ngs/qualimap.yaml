@@ -3,5 +3,5 @@ channels:
   - bioconda
 
 dependencies:
-  - qualimap>=2.2.1,<3
+  - qualimap=2.3
   - openjdk>=8

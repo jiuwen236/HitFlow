@@ -5,7 +5,7 @@ channels:
   - defaults
 dependencies:
   - python=3.10
-  - bcftools>=1.12
-  - htslib
-  - samtools>=1.14
+  - bcftools=1.22
+  - htslib=1.22,<=1.22
+  - samtools=1.20
   - bash 

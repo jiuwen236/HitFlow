@@ -4,5 +4,6 @@ channels:
   - bioconda
   - conda-forge
 dependencies:
-  - nanoplot>=1.42.0,<2
-  - python-kaleido 
+  - nanoplot=1.43.0
+  - python-kaleido=0.2.1
+  - plotly=5.23.0

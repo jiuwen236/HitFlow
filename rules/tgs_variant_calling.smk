@@ -2,6 +2,7 @@
 # This module performs SNP and Indel calling on long-read alignments using Clair3
 
 CONDA_CLAIR3_ENV = "../envs/long_read/ont_clair3.yaml"
+CONDA_BCFTOOLS_ENV = "../envs/basic.yaml"
 
 # Platform configuration
 PLATFORM = config["tgs_config"]["platform"]
@@ -122,10 +123,10 @@ rule clair3_variant_calling:
                 MODEL_PATH="/opt/models/{params.model_name}"
             elif [ -d "/usr/local/bin/models/{params.model_name}" ]; then
                 MODEL_PATH="/usr/local/bin/models/{params.model_name}"
-            elif [ -n "$CONDA_PREFIX" ] && [ -d "$CONDA_PREFIX/bin/models/{params.model_name}" ]; then
+            elif [ -n "${{CONDA_PREFIX:-}}" ] && [ -d "${{CONDA_PREFIX:-}}/bin/models/{params.model_name}" ]; then
                 MODEL_PATH="$CONDA_PREFIX/bin/models/{params.model_name}"
             else
-                echo "Error: Model {params.model_name} not found in /opt/models, /usr/local/bin/models or $CONDA_PREFIX/bin/models"
+                echo "Error: Model {params.model_name} not found in /opt/models, /usr/local/bin/models or ${{CONDA_PREFIX:-<no conda>}}/bin/models"
                 exit 1
             fi
         fi
@@ -217,7 +218,7 @@ rule clair3_normalize_vcf:
     envmodules:
         config["tool_modules"]["bcftools_module"]
     conda:
-        CONDA_CLAIR3_ENV
+        CONDA_BCFTOOLS_ENV
     container:
         config["containers"]["bcftools"]
     log:
@@ -248,7 +249,7 @@ rule clair3_vcf_stats:
     envmodules:
         config["tool_modules"]["bcftools_module"]
     conda:
-        CONDA_CLAIR3_ENV
+        CONDA_BCFTOOLS_ENV
     container:
         config["containers"]["bcftools"]
     log:

@@ -3,7 +3,8 @@ channels:
   - bioconda
 
 dependencies:
-  - gatk4>=4.6,<=4.8
+  - gatk4=4.6.2.0
   - openjdk>=8
   - python>=3.8
-  - bcftools>=1.12
+  - bcftools=1.22
+  - htslib=1.22,<=1.22

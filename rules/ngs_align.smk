@@ -4,6 +4,7 @@ ENV_FASTQC = "../envs/ngs/fastqc.yaml"
 ENV_PERL = "../envs/basic.yaml"
 ENV_BWA = "../envs/ngs/bwa.yaml"
 ENV_PICARD = "../envs/ngs/picard.yaml"
+ENV_SAMTOOLS = "../envs/basic.yaml"
 
 CONTAINER_FASTQC = config.get("containers", {}).get("fastqc", "")
 CONTAINER_PERL = config.get("containers", {}).get("perl_json", "")
@@ -11,6 +12,7 @@ CONTAINER_BWA = config.get("containers", {}).get("bwa_mem", "")
 CONTAINER_PICARD = config.get("containers", {}).get("picard", "")
 CONTAINER_SAMBLASTER = config.get("containers", {}).get("samblaster", "")
 CONTAINER_SAMBAMBA = config.get("containers", {}).get("sambamba", "")
+CONTAINER_SAMTOOLS = config.get("containers", {}).get("samtools", "")
 
 # Get directory configurations from main Snakefile
 NGS_PREPROCESSING_DIR = config["output"]["ngs"]["preprocessing"]
@@ -57,8 +59,8 @@ rule fastqc_qc:
         partition = config["cluster"]["partition"],
         time = config["cluster"]["time"]
     envmodules:
-        config["tool_modules"]["fastqc_module"],
-        config["tool_modules"]["java_module"]
+        config["tool_modules"]["java_module"],
+        config["tool_modules"]["fastqc_module"]
     conda:
         ENV_FASTQC
     container:
@@ -397,32 +399,29 @@ rule symlink_user_bam_presort:
         f"{LOGS_DIR}/benchmarks/symlink_user_bam_presort/{{sample_id}}.txt"
     log:
         f"{LOGS_DIR}/symlink_user_bam_presort/{{sample_id}}.log"
-    run:
-        import os
-        
-        user_bam = input.bam
-        
-        # Create output directory
-        os.makedirs(os.path.dirname(output.bam), exist_ok=True)
-        
-        # Create symlink for BAM
-        if os.path.islink(output.bam) or os.path.exists(output.bam):
-            os.remove(output.bam)
-        os.symlink(os.path.abspath(user_bam), output.bam)
-        
-        # Find and create symlink for BAI
-        user_bai = user_bam + ".bai"
-        if not os.path.exists(user_bai):
-            user_bai = user_bam.replace(".bam", ".bai")
-        
-        if os.path.exists(user_bai):
-            if os.path.islink(output.bai) or os.path.exists(output.bai):
-                os.remove(output.bai)
-            os.symlink(os.path.abspath(user_bai), output.bai)
-        else:
-            # If BAI doesn't exist, create index using samtools
-            shell(f"samtools index {output.bam} {output.bai}")
-        
-        with open(log[0], 'w') as f:
-            f.write(f"Created symlink: {output.bam} -> {user_bam}\n")
-            f.write(f"BAI handled: {output.bai}\n")
+    envmodules:
+        config["tool_modules"]["samtools_module"]
+    conda:
+        ENV_SAMTOOLS
+    container:
+        CONTAINER_SAMTOOLS
+    shell:
+        """
+        mkdir -p $(dirname {output.bam})
+        USER_BAM=$(cd $(dirname {input.bam}) && pwd)/$(basename {input.bam})
+        ln -sfn "$USER_BAM" {output.bam}
+
+        # Reuse BAM.bai or sample.bai; index only when neither exists
+        USER_BAI="$USER_BAM.bai"
+        if [ ! -e "$USER_BAI" ]; then
+            USER_BAI="${{USER_BAM%.bam}}.bai"
+        fi
+        if [ -e "$USER_BAI" ]; then
+            ln -sfn "$USER_BAI" {output.bai}
+        else
+            samtools index {output.bam} {output.bai}
+        fi
+
+        echo "Created symlink: {output.bam} -> $USER_BAM" > {log}
+        echo "BAI handled: {output.bai}" >> {log}
+        """

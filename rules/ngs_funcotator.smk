@@ -2,6 +2,7 @@
 # GATK Funcotator annotation for single-sample variants
 
 ENV_FUNCOTATOR = "../envs/ngs/funcotator.yaml"
+ENV_BCFTOOLS = "../envs/basic.yaml"
 
 # Container configurations
 CONTAINER_GATK4 = config.get("containers", {}).get("gatk4", "")
@@ -120,7 +121,7 @@ rule funcotate_variants_compress:
     envmodules:
         config["tool_modules"]["bcftools_module"]
     conda:
-        ENV_FUNCOTATOR
+        ENV_BCFTOOLS
     container:
         CONTAINER_BCFTOOLS
     benchmark:
@@ -155,7 +156,7 @@ rule extract_funcotator_table:
     envmodules:
         config["tool_modules"]["bcftools_module"]
     conda:
-        ENV_FUNCOTATOR
+        ENV_BCFTOOLS
     container:
         CONTAINER_BCFTOOLS
     benchmark:

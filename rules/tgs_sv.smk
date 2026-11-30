@@ -9,6 +9,7 @@ CONDA_NANOVAR_ENV = "../envs/long_read/ont_nanovar.yaml"
 CONDA_PBSV_ENV = "../envs/long_read/pb_pbsv.yaml"
 CONDA_SURVIVOR_ENV = "../envs/long_read/ont_survivor.yaml"
 CONDA_TRUVARI_ENV = "../envs/long_read/ont_truvari.yaml"
+CONDA_BASIC_ENV = "../envs/basic.yaml"
 
 # Rule priority: prefer pre-aligned BAM if available, convert unaligned BAM to FASTQ, otherwise use FASTQ directly
 ruleorder: use_prealigned_bam > minimap2_from_bam > minimap2_alignment
@@ -46,6 +47,25 @@ CUTESV_PLATFORM_OPTS = {
     "PACBIO_HIFI": "--max_cluster_bias_INS 1000 --diff_ratio_merging_INS 0.9 --max_cluster_bias_DEL 1000 --diff_ratio_merging_DEL 0.5",
     "PACBIO_CLR": "--max_cluster_bias_INS 100 --diff_ratio_merging_INS 0.3 --max_cluster_bias_DEL 200 --diff_ratio_merging_DEL 0.5"
 }.get(PLATFORM, "")
+
+# Later flags win in cuteSV, so cutesv.options silently replaces differing preset values.
+def _flag_values(opts):
+    tokens = str(opts or "").split()
+    return {
+        t: (tokens[i + 1] if i + 1 < len(tokens) and not tokens[i + 1].startswith("--") else "")
+        for i, t in enumerate(tokens) if t.startswith("--")
+    }
+
+if ENABLE_CUTESV:
+    _preset = _flag_values(CUTESV_PLATFORM_OPTS)
+    _user = _flag_values(config.get("cutesv", {}).get("options", ""))
+    _overridden = [f"{k} {_user[k]} (preset {_preset[k]})" for k in _preset if k in _user and _user[k] != _preset[k]]
+    if _overridden:
+        from snakemake.logging import logger
+        logger.warning(
+            f"cutesv.options overrides the {PLATFORM} preset: {'; '.join(_overridden)}. "
+            "Remove these flags from cutesv.options to use the preset."
+        )
 
 # SVIM: different presets for different platforms
 SVIM_PLATFORM_OPTS = {
@@ -238,7 +258,8 @@ rule minimap2_from_bam:
         partition = config["cluster"]["partition"],
         time = config["cluster"]["time"]
     envmodules:
-        config["tool_modules"]["minimap2_module"]
+        config["tool_modules"]["minimap2_module"],
+        config["tool_modules"]["samtools_module"]
     conda:
         CONDA_ALIGN_ENV
     container:
@@ -289,7 +310,8 @@ rule minimap2_alignment:
         partition = config["cluster"]["partition"],
         time = config["cluster"]["time"]
     envmodules:
-        config["tool_modules"]["minimap2_module"]
+        config["tool_modules"]["minimap2_module"],
+        config["tool_modules"]["samtools_module"]
     conda:
         CONDA_ALIGN_ENV
     container:
@@ -633,7 +655,7 @@ if PLATFORM == "PACBIO_HIFI" and ENABLE_PBSV:
         envmodules:
             config["tool_modules"]["bcftools_module"]
         conda:
-            CONDA_PBSV_ENV
+            CONDA_BASIC_ENV
         container:
             config["containers"]["bcftools"]
         log:

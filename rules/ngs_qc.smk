@@ -38,8 +38,8 @@ rule qualimap_bamqc:
         mem_mb = memory_mb(_QUALIMAP_MEM),
         time = "200:00:00"
     envmodules:
-        config["tool_modules"]["qualimap_module"],
-        config["tool_modules"]["java_module"]
+        config["tool_modules"]["java_module"],
+        config["tool_modules"]["qualimap_module"]
     conda:
         ENV_QUALIMAP
     container:
