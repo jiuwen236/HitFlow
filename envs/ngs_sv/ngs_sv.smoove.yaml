@@ -13,4 +13,4 @@ dependencies:
   - svtyper=0.7.0
   - mosdepth=0.2.6
   - duphold=0.2.1
-  - lumpy-sv=0.2.13
+  - lumpy-sv=0.3.0
