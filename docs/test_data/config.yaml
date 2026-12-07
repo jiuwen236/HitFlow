@@ -373,14 +373,16 @@ nanoplot:
 
 # --- TGS SV Detection Tools ---
 sniffles:
-  threads: 8
+  threads: 4
+
   mem: "15g"
   min_support: 2
   min_length: 30
   options: ""
 
 cutesv:
-  threads: 16
+  threads: 4
+
   mem: "20g"
   min_support: 2
   options: "--max_cluster_bias_INS 100 --diff_ratio_merging_INS 0.3 --max_cluster_bias_DEL 100 --diff_ratio_merging_DEL 0.3 --genotype"

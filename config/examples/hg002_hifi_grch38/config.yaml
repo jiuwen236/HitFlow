@@ -371,14 +371,16 @@ nanoplot:
 
 # --- TGS SV Detection Tools ---
 sniffles:
-  threads: 8
+  threads: 4
+
   mem: "15g"
   min_support: 2
   min_length: 30
   options: ""
 
 cutesv:
-  threads: 16
+  threads: 4
+
   mem: "20g"
   min_support: 2
   # These clustering values override the PACBIO_HIFI preset; kept as used in the paper benchmark.
