@@ -154,6 +154,8 @@ rule use_prealigned_bam:
     output:
         bam = f"{TGS_PREPROCESSING_DIR}/{{sample}}/alignment/{{sample}}.{PLATFORM_SUFFIX}.sorted.bam",
         bai = f"{TGS_PREPROCESSING_DIR}/{{sample}}/alignment/{{sample}}.{PLATFORM_SUFFIX}.sorted.bam.bai"
+    params:
+        header = f"{TMP_DIR}/{{sample}}_new_header.sam"
     threads: 4
     resources:
         mem_mb = 8192,
@@ -174,10 +176,11 @@ rule use_prealigned_bam:
         mkdir -p $(dirname {output.bam})
         
         # Check if input BAM has sequence dictionary (@SQ lines)
-        if samtools view -H {input.bam} | grep -q '^@SQ'; then
+        header=$(samtools view -H {input.bam:q})
+        if grep -q '^@SQ' <<< "$header"; then
             echo "Input BAM has sequence dictionary" > {log}
             # Check if input BAM is sorted
-            if samtools view -H {input.bam} | grep -q '@HD.*SO:coordinate'; then
+            if grep -q '^@HD.*SO:coordinate' <<< "$header"; then
                 echo "Input BAM is sorted, creating symlink..." >> {log}
                 ln -sf $(readlink -f {input.bam}) {output.bam}
             else
@@ -190,15 +193,16 @@ rule use_prealigned_bam:
             # Step 1: Extract original header (excluding @SQ lines if any)
             # Step 2: Add @SQ lines from reference
             # Step 3: Sort and save
+            mkdir -p {TMP_DIR:q}
             {{
-                samtools view -H {input.bam} | grep -v '^@SQ' || true
+                grep -v '^@SQ' <<< "$header" || true
                 samtools dict {input.ref} | grep '^@SQ'
-            }} > {TMP_DIR}/{{sample}}_new_header.sam
+            }} > {params.header:q}
             
-            samtools reheader {TMP_DIR}/{{sample}}_new_header.sam {input.bam} | \
+            samtools reheader {params.header:q} {input.bam} | \
             samtools sort -@ {threads} -m 2G -o {output.bam} - 2>> {log}
             
-            rm -f {TMP_DIR}/{{sample}}_new_header.sam
+            rm -f {params.header:q}
         fi
         
         # Index the BAM file
