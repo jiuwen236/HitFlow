@@ -163,6 +163,7 @@ rule cutesv_force_calling:
     input:
         bam = f"{TGS_PREPROCESSING_DIR}/{{sample}}/alignment/{{sample}}.{PLATFORM_SUFFIX}.sorted.bam",
         ref = config["reference"]["genome"],
+        driver = os.path.join(workflow.basedir, "scripts/sv_pipeline_scripts/run_cutefc.py"),
         filtered_vcf = f"{TMP_DIR}/{{sample}}_cutesv_force/filtered_input.vcf"
     output:
         raw_vcf = f"{TMP_DIR}/{{sample}}_cutesv_force/force_called.raw.vcf"
@@ -198,7 +199,7 @@ rule cutesv_force_calling:
         echo "Cleaned up old temp files" >> {log}
 
         # Use cuteFC for force calling since cuteSV force calling is disabled
-        cuteFC \
+        python3 {input.driver:q} \
             {input.bam} \
             {input.ref} \
             {output.raw_vcf} \
