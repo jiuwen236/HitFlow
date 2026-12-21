@@ -114,28 +114,23 @@ rule clair3_variant_calling:
         mkdir -p {params.output_dir}
         mkdir -p {params.tmp_dir}
         
-        # Determine model path
-        if [ -n "{params.model_path_arg}" ]; then
-            MODEL_PATH="{params.model_path_arg}"
-        else
-            # Check common locations for the model
-            if [ -d "/opt/models/{params.model_name}" ]; then
-                MODEL_PATH="/opt/models/{params.model_name}"
-            elif [ -d "/usr/local/bin/models/{params.model_name}" ]; then
-                MODEL_PATH="/usr/local/bin/models/{params.model_name}"
-            elif [ -n "${{CONDA_PREFIX:-}}" ] && [ -d "${{CONDA_PREFIX:-}}/bin/models/{params.model_name}" ]; then
-                MODEL_PATH="$CONDA_PREFIX/bin/models/{params.model_name}"
-            else
-                echo "Error: Model {params.model_name} not found in /opt/models, /usr/local/bin/models or ${{CONDA_PREFIX:-<no conda>}}/bin/models"
+        # Use the active tool environment rather than a CONDA_PREFIX inherited by the container.
+        CLAIR3_EXEC=$(command -v run_clair3.sh)
+        PYTHON_EXEC=$(command -v python3)
+        MODEL_PATH={params.model_path_arg:q}
+        MODEL_NAME={params.model_name:q}
+        if [ -z "$MODEL_PATH" ]; then
+            for candidate in "$(dirname "$CLAIR3_EXEC")/models/$MODEL_NAME" \
+                "/opt/models/$MODEL_NAME" "/usr/local/bin/models/$MODEL_NAME"; do
+                if [ -d "$candidate" ]; then
+                    MODEL_PATH="$candidate"
+                    break
+                fi
+            done
+            if [ -z "$MODEL_PATH" ]; then
+                echo "Error: Clair3 model $MODEL_NAME not found; set tgs_variant_calling.clair3.model_path" >&2
                 exit 1
             fi
-        fi
-
-        # Determine python path
-        if [ -n "${{CONDA_PREFIX:-}}" ]; then
-            PYTHON_EXEC="$CONDA_PREFIX/bin/python"
-        else
-            PYTHON_EXEC=$(which python)
         fi
 
         # Build --ctgName argument (main chromosomes) if requested
@@ -159,17 +154,17 @@ rule clair3_variant_calling:
         fi
         
         # Run Clair3
-        run_clair3.sh \\
+        "$CLAIR3_EXEC" \\
             --bam_fn={input.bam} \\
             --ref_fn={input.ref} \\
             --threads={threads} \\
             {params.platform} \\
-            --model_path=$MODEL_PATH \\
+            --model_path="$MODEL_PATH" \\
             --output={params.tmp_dir} \\
             --min_coverage={params.min_coverage} \\
             --min_mq={params.min_mq} \\
             --chunk_size={params.chunk_size} \\
-            --python=$PYTHON_EXEC \\
+            --python="$PYTHON_EXEC" \\
             --gvcf \\
             $CTGNAME_ARG \\
             {params.options} 2>&1 | tee {log}
