@@ -693,13 +693,15 @@ def _merged_vcf_inputs(wildcards):
         vcfs.append(f"{TGS_SV_SINGLE_DIR}/{wildcards.sample}/hitsv/{wildcards.sample}.hitsv.vcf.gz")
     return vcfs
 
-# S09a: Prepare SV VCFs for merging - unify sample names using bcftools
+# S09a: Check all caller records before parsing them, then unify sample names.
 rule prepare_sv_vcfs_for_merge:
     input:
-        vcfs = _merged_vcf_inputs
+        vcfs = _merged_vcf_inputs,
+        check = os.path.join(workflow.basedir, "scripts/sv_pipeline_scripts/check_caller_vcf.pl")
     output:
         merge_list = f"{TGS_SV_SINGLE_DIR}/{{sample}}/merged/merge_files.txt",
         caller_list = f"{TGS_SV_SINGLE_DIR}/{{sample}}/merged/merge_callers.txt",
+        checked_dir = directory(f"{TGS_SV_SINGLE_DIR}/{{sample}}/merged/checked_callers"),
         flag = touch(f"{TGS_SV_SINGLE_DIR}/{{sample}}/merged/.reheader_done")
     resources:
         mem_mb = 4096,
@@ -708,7 +710,7 @@ rule prepare_sv_vcfs_for_merge:
     envmodules:
         config["tool_modules"]["bcftools_module"]
     conda:
-        CONDA_CUTESV_ENV  # Contains bcftools
+        CONDA_BASIC_ENV
     container:
         config["containers"]["bcftools"]
     benchmark:
@@ -717,38 +719,36 @@ rule prepare_sv_vcfs_for_merge:
         f"{LOGS_DIR}/survivor_prepare/{{sample}}.log"
     shell:
         """
-        mkdir -p $(dirname {output.merge_list})
-        : > {output.merge_list}
-        : > {output.caller_list}
-        
-        # Ensure all input VCFs have the same sample name before merging
-        TMPDIR=$(dirname {output.merge_list})/tmp_reheader
-        mkdir -p $TMPDIR
-        echo "{wildcards.sample}" > $TMPDIR/sample_name.txt
-        
-        for vcf in {input.vcfs}; do
-            # Record the caller name (parent directory of the original VCF, e.g.
-            # .../sniffles/HG002.sniffles.vcf -> "sniffles"). This survives reheadering,
-            # unlike the file basename (svim's file is just "variants.vcf"), and lets
-            # sv_tag_callers stamp INFO/CALLER in the same order as merge_files.txt.
-            caller=$(basename $(dirname "$vcf"))
-            echo "$caller" >> {output.caller_list}
-            # Check if VCF already has the correct sample name
-            sample_in_vcf=$(bcftools query -l $vcf 2>/dev/null | head -n1 || echo "UNKNOWN")
-            if [ "$sample_in_vcf" != "{wildcards.sample}" ]; then
-                # Reheader to unify sample name
-                reheadered_vcf=$TMPDIR/$(basename $vcf)
-                echo "Reheadering $vcf: $sample_in_vcf -> {wildcards.sample}" >> {log}
-                bcftools reheader --samples $TMPDIR/sample_name.txt $vcf > $reheadered_vcf 2>> {log}
-                echo "$reheadered_vcf" >> {output.merge_list}
-            else
-                echo "Sample name already correct in $vcf" >> {log}
-                echo "$vcf" >> {output.merge_list}
+        mkdir -p {output.checked_dir:q}
+        : > {output.merge_list:q}
+        : > {output.caller_list:q}
+        printf 'rejected\\tcaller\\tsource\\tline\\tCHROM\\tPOS\\tID\\tFILTER\\treason\\n' > {log:q}
+
+        sample={wildcards.sample:q}
+        sample_file={output.checked_dir:q}/sample_name.txt
+        printf '%s\\n' "$sample" > "$sample_file"
+
+        for vcf in {input.vcfs:q}; do
+            caller=$(basename "$(dirname "$vcf")")
+            checked={output.checked_dir:q}/$caller.vcf
+            # Check the byte stream before bcftools; FILTER selection cannot hide parse errors.
+            case "$vcf" in
+                *.gz) bgzip -dc "$vcf" ;;
+                *) cat -- "$vcf" ;;
+            esac | perl {input.check:q} "$caller" "$vcf" > "$checked" 2>> {log:q}
+
+            sample_in_vcf=$(bcftools query -l "$checked" 2>> {log:q} | sed -n '1p')
+            if [ "$sample_in_vcf" != "$sample" ]; then
+                echo "Reheadering $vcf: $sample_in_vcf -> $sample" >> {log:q}
+                bcftools reheader --samples "$sample_file" "$checked" > "$checked.tmp" 2>> {log:q}
+                mv "$checked.tmp" "$checked"
             fi
+            printf '%s\\n' "$checked" >> {output.merge_list:q}
+            printf '%s\\n' "$caller" >> {output.caller_list:q}
         done
-        
-        echo "Sample name unification completed" >> {log}
+        rm -f "$sample_file"
         """
+
 
 # S09b: Merge per-caller SV variants using truvari collapse
 # SURVIVOR merge previously distorted variant representations (it keeps one representative
@@ -772,6 +772,7 @@ rule sv_tag_callers:
     input:
         merge_list = f"{TGS_SV_SINGLE_DIR}/{{sample}}/merged/merge_files.txt",
         caller_list = f"{TGS_SV_SINGLE_DIR}/{{sample}}/merged/merge_callers.txt",
+        checked_dir = f"{TGS_SV_SINGLE_DIR}/{{sample}}/merged/checked_callers",
         flag = f"{TGS_SV_SINGLE_DIR}/{{sample}}/merged/.reheader_done"
     output:
         tagged_dir = directory(f"{TGS_SV_SINGLE_DIR}/{{sample}}/merged/tagged"),
@@ -985,6 +986,7 @@ if TGS_SV_MERGE_METHOD == "survivor":
         input:
             merge_list = f"{TGS_SV_SINGLE_DIR}/{{sample}}/merged/merge_files.txt",
             caller_list = f"{TGS_SV_SINGLE_DIR}/{{sample}}/merged/merge_callers.txt",
+            checked_dir = f"{TGS_SV_SINGLE_DIR}/{{sample}}/merged/checked_callers",
             flag = f"{TGS_SV_SINGLE_DIR}/{{sample}}/merged/.reheader_done"
         output:
             sanitized_dir = directory(f"{TGS_SV_SINGLE_DIR}/{{sample}}/merged/survivor_input"),
