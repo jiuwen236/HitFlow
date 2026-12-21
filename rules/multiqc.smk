@@ -3,6 +3,8 @@
 import os
 import shlex
 
+from scripts.snakemake.multiqc_launcher import pid_args
+
 ENV_MULTIQC = "../envs/multiqc.yaml"
 CONTAINER_MULTIQC = config.get("containers", {}).get("multiqc", "")
 
@@ -197,8 +199,12 @@ rule multiqc_report:
                 manifest.write(f"{path}\n")
 
         export_arg = "--export" if params.export_plots else ""
+        launcher = "multiqc"
+        if conda_env and not container_img:
+            script = workflow_path("scripts/snakemake/multiqc_launcher.py")
+            launcher = "python " + shlex.quote(script)
         command = " ".join([
-            "multiqc",
+            launcher,
             "--force",
             "--data-dir",
             export_arg,
@@ -211,5 +217,6 @@ rule multiqc_report:
         ]).strip()
 
         shell(
-            f"{command} > {log} 2>&1"
+            "{command} > {log:q} 2>&1",
+            singularity_args=pid_args(singularity_args) if container_img else singularity_args,
         )
